@@ -10,6 +10,30 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install tools with mise
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: node
+      - name: Enable corepack
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check code with Biome
+        run: pnpm exec biome ci
+      - name: Lint markdown with rumdl
+        env:
+          RUMDL_OUTPUT_FORMAT: github
+        run: pnpm run lint:md
+      - name: Run tests
+        run: pnpm run test
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -22,7 +46,7 @@ jobs:
       - name: Enable corepack
         run: corepack enable
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
       - name: Build site
         run: pnpm run build
       - name: Upload dist artifact
@@ -32,7 +56,7 @@ jobs:
           path: dist/
 
   deploy-cloudflare:
-    needs: build
+    needs: [check, build]
     # Fork PRs can't reach the Cloudflare secrets; bot PRs shouldn't spend a
     # deployment. Keyed on PR author, not github.actor, so a human reopening a
     # bot PR doesn't deploy it either.
